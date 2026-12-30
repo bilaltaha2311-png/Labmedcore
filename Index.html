@@ -1,0 +1,1311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MedCore LIMS — Medical Laboratory Information Management System</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            clinical: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Modern design tokens & reliable fallback CSS (prevents unstyled render if CDN is slow/blocked) */
+    :root {
+      --bg-app: #f8fafc;
+      --bg-card: #ffffff;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-soft: #e2e8f0;
+      --teal-600: #0d9488;
+      --teal-700: #0f766e;
+      --teal-50: #f0fdfa;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+    .hidden { display: none !important; }
+
+    /* App Shell Layout Fallbacks */
+    .mc-shell { min-height: 100vh; display: flex; width: 100%; background: var(--bg-app); }
+    .mc-sidebar {
+      width: 260px;
+      flex-shrink: 0;
+      background: #ffffff;
+      border-right: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0; bottom: 0; left: 0;
+      z-index: 40;
+      transform: translateX(-100%);
+      transition: transform 0.2s ease;
+    }
+    .mc-sidebar.is-open { transform: translateX(0); }
+    @media (min-width: 1024px) {
+      .mc-sidebar { position: sticky; transform: translateX(0); height: 100vh; }
+      .mc-mobile-only { display: none !important; }
+    }
+    .mc-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px); z-index: 35;
+    }
+    .mc-main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .mc-header {
+      height: 64px;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      position: sticky;
+      top: 0;
+      z-index: 25;
+    }
+    .mc-content { flex: 1; padding: 20px; max-width: 1360px; width: 100%; margin: 0 auto; }
+
+    /* Cards & Surfaces */
+    .mc-card {
+      background: #ffffff;
+      border: 1px solid var(--border-soft);
+      border-radius: 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .mc-grid-3 { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 16px; }
+    @media (min-width: 640px) { .mc-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    .mc-grid-2 { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); gap: 20px; }
+    @media (min-width: 1024px) { .mc-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+    /* Buttons & Inputs */
+    .mc-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      border-radius: 12px; font-weight: 600; font-size: 13px; padding: 9px 14px;
+      border: 1px solid transparent; cursor: pointer; transition: all 0.15s ease;
+      text-decoration: none;
+    }
+    .mc-btn-primary { background: var(--teal-600); color: #fff; }
+    .mc-btn-primary:hover { background: var(--teal-700); }
+    .mc-btn-secondary { background: #fff; color: #334155; border-color: var(--border-soft); }
+    .mc-btn-secondary:hover { background: #f8fafc; }
+    .mc-btn-soft { background: var(--teal-50); color: var(--teal-700); border-color: #99f6e4; }
+    .mc-btn-soft:hover { background: #ccfbf1; }
+    .mc-btn-danger-soft { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+    .mc-btn-danger-soft:hover { background: #ffe4e6; }
+    .mc-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .mc-input, .mc-select {
+      width: 100%; border: 1px solid #cbd5e1; border-radius: 12px;
+      padding: 10px 12px; font-size: 14px; background: #fff; color: #0f172a;
+      outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .mc-input:focus, .mc-select:focus {
+      border-color: var(--teal-600);
+      box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
+    }
+
+    /* Summary KPI Tabs */
+    .kpi-tab {
+      text-align: left; background: #fff; border: 1.5px solid var(--border-soft);
+      border-radius: 16px; padding: 18px 20px; cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .kpi-tab:hover { transform: translateY(-1px); box-shadow: 0 6px 16px rgba(15, 23, 42, 0.06); }
+    .kpi-tab.is-active-today { border-color: var(--teal-600); box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12); }
+    .kpi-tab.is-active-pending { border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.12); }
+    .kpi-tab.is-active-completed { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12); }
+
+    /* Stage Pills */
+    .stage-tab {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: #f1f5f9; color: #334155; border: 1px solid #e2e8f0; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .stage-tab:hover { background: #e2e8f0; }
+    .stage-tab.is-active { background: var(--teal-600); color: #fff; border-color: var(--teal-600); }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .badge-waiting { background: #f1f5f9; color: #475569; }
+    .badge-partial-save { background: #fef3c7; color: #b45309; }
+    .badge-full-save { background: #e0f2fe; color: #0369a1; }
+    .badge-partial-finish { background: #ede9fe; color: #6d28d9; }
+    .badge-full-finish { background: #dcfce7; color: #15803d; }
+
+    /* Tables */
+    .mc-table-wrap { width: 100%; overflow-x: auto; }
+    .mc-table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+    .mc-table thead th {
+      background: #f8fafc; color: #64748b; font-size: 11px; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.05em; padding: 12px 16px;
+      border-bottom: 1px solid var(--border-soft); white-space: nowrap;
+    }
+    .mc-table tbody td {
+      padding: 13px 16px; border-bottom: 1px solid #f1f5f9; vertical-align: middle;
+    }
+    .mc-table tbody tr:hover { background: #f8fafc; }
+
+    /* Overlays & Modals */
+    .mc-overlay {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(15, 23, 42, 0.58); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .mc-modal {
+      background: #fff; border: 1px solid var(--border-soft); border-radius: 20px;
+      width: 100%; max-width: 720px; max-height: 90vh; display: flex; flex-direction: column;
+      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25); overflow: hidden;
+    }
+
+    /* Toasts */
+    #toast-container {
+      position: fixed; bottom: 18px; right: 18px; z-index: 120;
+      display: flex; flex-direction: column; gap: 8px; max-width: 360px; width: calc(100% - 36px);
+      pointer-events: none;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+    @media print {
+      body * { visibility: hidden; }
+      #printable-report-area, #printable-report-area * { visibility: visible; }
+      #printable-report-area {
+        position: absolute; left: 0; top: 0; width: 100%; padding: 14mm;
+        background: #fff !important; border: none !important; box-shadow: none !important;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="toast-container" aria-live="polite"></div>
+
+  <!-- Login Overlay -->
+  <div id="login-overlay" class="mc-overlay">
+    <div class="mc-card" style="max-width:430px;width:100%;padding:32px;text-align:center;">
+      <div style="width:60px;height:60px;margin:0 auto 14px;border-radius:16px;background:linear-gradient(135deg,#0d9488,#0f766e);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 10px 24px rgba(13,148,136,0.25);">
+        <i class="fa-solid fa-flask-vial" style="font-size:24px;"></i>
+      </div>
+      <h1 style="margin:0;font-size:24px;font-weight:800;letter-spacing:-0.02em;color:#0f172a;">MedCore LIMS</h1>
+      <p style="margin:6px 0 16px;font-size:13px;color:#64748b;">Medical Laboratory Information Management System</p>
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:600;color:#0f766e;background:#f0fdfa;border:1px solid #ccfbf1;border-radius:12px;padding:10px 12px;margin-bottom:20px;">
+        <i class="fa-solid fa-shield-halved"></i>
+        <span>Role-based staff authentication &bull; Default: admin / admin123</span>
+      </div>
+
+      <form id="login-form" onsubmit="return window.handleLogin(event);" style="text-align:left;display:flex;flex-direction:column;gap:14px;">
+        <div>
+          <label for="login-username" style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">Username or Email</label>
+          <input id="login-username" name="username" type="text" required autocomplete="username" placeholder="admin" class="mc-input" />
+        </div>
+        <div>
+          <label for="login-password" style="display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:6px;">Password</label>
+          <div style="position:relative;">
+            <input id="login-password" name="password" type="password" required autocomplete="current-password" placeholder="••••••••" class="mc-input" style="padding-right:40px;" />
+            <button type="button" onclick="togglePasswordVisibility('login-password', this)" aria-label="Toggle password visibility"
+              style="position:absolute;right:10px;top:50%;transform:translateY(-50%);background:none;border:none;color:#64748b;cursor:pointer;padding:4px;">
+              <i class="fa-solid fa-eye" style="font-size:13px;"></i>
+            </button>
+          </div>
+        </div>
+        <div id="login-error" class="hidden" style="font-size:12px;font-weight:600;color:#be123c;background:#fff1f2;border:1px solid #fecdd3;border-radius:12px;padding:10px 12px;"></div>
+        <button id="login-submit-btn" type="submit" class="mc-btn mc-btn-primary" style="width:100%;padding:11px 16px;font-size:14px;">
+          Sign In to LIMS
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App Shell -->
+  <div id="app-shell" class="mc-shell hidden">
+    <div id="sidebar-backdrop" class="mc-backdrop hidden mc-mobile-only" onclick="toggleSidebar(false)"></div>
+
+    <aside id="sidebar" class="mc-sidebar">
+      <div style="height:64px;padding:0 18px;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;">
+        <div style="display:flex;align-items:center;gap:11px;">
+          <div style="width:36px;height:36px;border-radius:11px;background:#0d9488;color:#fff;display:flex;align-items:center;justify-content:center;">
+            <i class="fa-solid fa-microscope"></i>
+          </div>
+          <div>
+            <div style="font-size:14px;font-weight:800;color:#0f172a;line-height:1.15;">MedCore LIMS</div>
+            <div style="font-size:11px;color:#64748b;font-weight:500;">Clinical Diagnostics</div>
+          </div>
+        </div>
+        <button onclick="toggleSidebar(false)" class="mc-mobile-only mc-btn mc-btn-secondary" style="padding:6px 9px;" aria-label="Close menu">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <nav id="nav-links" style="flex:1;overflow-y:auto;padding:14px 12px;display:flex;flex-direction:column;gap:4px;">
+        <div style="padding:4px 10px 6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#94a3b8;">Operations</div>
+        <button data-view="dashboard" onclick="switchView('dashboard')" class="nav-btn mc-btn" style="justify-content:flex-start;width:100%;">
+          <i class="fa-solid fa-chart-line" style="width:18px;text-align:center;"></i> Dashboard
+        </button>
+        <button data-view="analytics" onclick="switchView('analytics')" class="nav-btn mc-btn" style="justify-content:flex-start;width:100%;">
+          <i class="fa-solid fa-chart-pie" style="width:18px;text-align:center;"></i> Analytics
+        </button>
+        <button data-view="orders" onclick="switchView('orders')" class="nav-btn mc-btn" style="justify-content:flex-start;width:100%;">
+          <i class="fa-solid fa-vials" style="width:18px;text-align:center;"></i> Lab Orders &amp; Results
+        </button>
+        <button data-view="patients" onclick="switchView('patients')" class="nav-btn mc-btn" style="justify-content:flex-start;width:100%;">
+          <i class="fa-solid fa-hospital-user" style="width:18px;text-align:center;"></i> Patients &amp; History
+        </button>
+
+        <div style="padding:16px 10px 6px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#94a3b8;">Catalog &amp; Staff</div>
+        <button data-view="doctors" onclick="switchView('doctors')" class="nav-btn mc-btn" style="justify-content:flex-start;width:100%;">
+          <i class="fa-solid fa-user-doctor" style="width:18px;text-align:center;"></i> Referring Doctors
+        </button>
+        <button data-view="catalog" onclick="switchView('catalog')" class="nav-btn mc-btn" style="justify-content:flex-start;width:100%;">
+          <i class="fa-solid fa-flask" style="width:18px;text-align:center;"></i> Categories &amp; Tests
+        </button>
+        <button id="nav-users-btn" data-view="users" onclick="switchView('users')" class="nav-btn mc-btn" style="justify-content:flex-start;width:100%;">
+          <i class="fa-solid fa-users-gear" style="width:18px;text-align:center;"></i> Users &amp; Roles
+        </button>
+      </nav>
+
+      <div style="padding:12px;border-top:1px solid #e2e8f0;background:#f8fafc;display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;align-items:center;gap:10px;padding:6px;">
+          <div id="active-user-initials" style="width:36px;height:36px;border-radius:999px;background:#ccfbf1;color:#0f766e;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">AD</div>
+          <div style="min-width:0;flex:1;">
+            <div id="active-user-name" style="font-size:12px;font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Administrator</div>
+            <div id="active-user-role" style="font-size:11px;font-weight:600;color:#0d9488;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Admin</div>
+          </div>
+        </div>
+        <button onclick="logoutUser()" class="mc-btn mc-btn-danger-soft" style="width:100%;">
+          <i class="fa-solid fa-right-from-bracket"></i> Sign Out
+        </button>
+      </div>
+    </aside>
+
+    <div class="mc-main-col">
+      <header class="mc-header">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <button onclick="toggleSidebar(true)" class="mc-mobile-only mc-btn mc-btn-secondary" style="padding:8px 10px;" aria-label="Open menu">
+            <i class="fa-solid fa-bars"></i>
+          </button>
+          <h2 id="page-title" style="margin:0;font-size:18px;font-weight:800;color:#0f172a;letter-spacing:-0.01em;">Dashboard</h2>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button onclick="resetSampleData()" class="mc-btn mc-btn-secondary" title="Reload demo orders &amp; data">
+            <i class="fa-solid fa-rotate-right"></i> <span class="hidden sm:inline">Sample Data</span>
+          </button>
+          <button id="btn-new-order-header" onclick="openNewOrderModal()" class="mc-btn mc-btn-primary">
+            <i class="fa-solid fa-plus"></i> <span class="hidden sm:inline">New Lab Order</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="mc-content">
+        <!-- DASHBOARD -->
+        <section id="view-dashboard" style="display:flex;flex-direction:column;gap:18px;">
+          <div class="mc-card" style="padding:16px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+            <div>
+              <div style="font-size:14px;font-weight:700;color:#0f172a;">Laboratory Operations Queue</div>
+              <div style="font-size:12px;color:#64748b;">Workflow stages, acceptance verification, and print lock status</div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+              <button id="scope-today-btn" onclick="setDashboardScope('TODAY')" class="mc-btn mc-btn-secondary">Today Only</button>
+              <button id="scope-all-btn" onclick="setDashboardScope('ALL')" class="mc-btn mc-btn-soft">All Dates</button>
+              <button onclick="openPatientModal()" class="mc-btn mc-btn-secondary"><i class="fa-solid fa-user-plus"></i> Patient</button>
+              <button onclick="openNewOrderModal()" class="mc-btn mc-btn-primary"><i class="fa-solid fa-plus"></i> Order</button>
+            </div>
+          </div>
+
+          <!-- 3 Interactive Summary KPI Tabs (No Pie Chart or Daily Test Volume here) -->
+          <div class="mc-grid-3" role="tablist" aria-label="Dashboard Summary Tabs">
+            <button id="summary-tab-today" role="tab" aria-selected="true" onclick="filterDashboardStage('ALL')" class="kpi-tab is-active-today">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <span style="font-size:12px;font-weight:700;color:#475569;">Today's Patients</span>
+                <span style="width:32px;height:32px;border-radius:10px;background:#eff6ff;color:#2563eb;display:flex;align-items:center;justify-content:center;"><i class="fa-solid fa-user-plus"></i></span>
+              </div>
+              <div id="kpi-today-patients" style="font-size:26px;font-weight:800;color:#0f172a;line-height:1.1;">0</div>
+              <div style="font-size:11px;color:#64748b;margin-top:6px;">All patients &bull; Unique orders today</div>
+            </button>
+
+            <button id="summary-tab-pending" role="tab" aria-selected="false" onclick="filterDashboardStage('WAITING')" class="kpi-tab">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <span style="font-size:12px;font-weight:700;color:#475569;">Pending Tests</span>
+                <span style="width:32px;height:32px;border-radius:10px;background:#fffbeb;color:#d97706;display:flex;align-items:center;justify-content:center;"><i class="fa-solid fa-hourglass-half"></i></span>
+              </div>
+              <div id="kpi-pending-tests" style="font-size:26px;font-weight:800;color:#0f172a;line-height:1.1;">0</div>
+              <div style="font-size:11px;color:#64748b;margin-top:6px;">Waiting &bull; Partial / Full save</div>
+            </button>
+
+            <button id="summary-tab-completed" role="tab" aria-selected="false" onclick="filterDashboardStage('FULL_FINISH')" class="kpi-tab">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+                <span style="font-size:12px;font-weight:700;color:#475569;">Completed Reports</span>
+                <span style="width:32px;height:32px;border-radius:10px;background:#ecfdf5;color:#059669;display:flex;align-items:center;justify-content:center;"><i class="fa-solid fa-file-circle-check"></i></span>
+              </div>
+              <div id="kpi-completed-reports" style="font-size:26px;font-weight:800;color:#0f172a;line-height:1.1;">0</div>
+              <div style="font-size:11px;color:#64748b;margin-top:6px;">Full finish &bull; Accepted &amp; printable</div>
+            </button>
+          </div>
+
+          <!-- 6-Stage Workflow Tabs -->
+          <div class="mc-card" style="overflow:hidden;">
+            <div id="dashboard-stage-tabs" style="padding:14px 16px;border-bottom:1px solid #e2e8f0;display:flex;flex-wrap:wrap;gap:8px;">
+              <button data-stage="ALL" onclick="filterDashboardStage('ALL')" class="stage-tab is-active">All patients <span id="count-ALL">(0)</span></button>
+              <button data-stage="WAITING" onclick="filterDashboardStage('WAITING')" class="stage-tab">Waiting <span id="count-WAITING">(0)</span></button>
+              <button data-stage="PARTIAL_SAVE" onclick="filterDashboardStage('PARTIAL_SAVE')" class="stage-tab">Partial save <span id="count-PARTIAL_SAVE">(0)</span></button>
+              <button data-stage="FULL_SAVE" onclick="filterDashboardStage('FULL_SAVE')" class="stage-tab">Full save <span id="count-FULL_SAVE">(0)</span></button>
+              <button data-stage="PARTIAL_FINISH" onclick="filterDashboardStage('PARTIAL_FINISH')" class="stage-tab">Partial finish <span id="count-PARTIAL_FINISH">(0)</span></button>
+              <button data-stage="FULL_FINISH" onclick="filterDashboardStage('FULL_FINISH')" class="stage-tab">Full finish <span id="count-FULL_FINISH">(0)</span></button>
+            </div>
+            <div class="mc-table-wrap">
+              <table class="mc-table">
+                <thead>
+                  <tr>
+                    <th>Barcode</th>
+                    <th>Patient</th>
+                    <th>Gender</th>
+                    <th>Progress</th>
+                    <th>Stage</th>
+                    <th style="text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-orders-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ANALYTICS -->
+        <section id="view-analytics" class="hidden" style="display:flex;flex-direction:column;gap:18px;">
+          <div class="mc-card" style="padding:16px 20px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+            <div>
+              <div style="font-size:14px;font-weight:700;color:#0f172a;">Laboratory Analytics</div>
+              <div style="font-size:12px;color:#64748b;">Tests by Category and Daily Test Volume moved out of the main Dashboard</div>
+            </div>
+            <button onclick="switchView('dashboard')" class="mc-btn mc-btn-soft">
+              <i class="fa-solid fa-arrow-left"></i> Back to Dashboard
+            </button>
+          </div>
+          <div class="mc-grid-2">
+            <div class="mc-card" style="padding:20px;">
+              <h3 style="margin:0 0 14px;font-size:14px;font-weight:700;color:#0f172a;">Tests by Category</h3>
+              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:20px;">
+                <div id="analytics-donut-chart" style="width:140px;height:140px;flex-shrink:0;"></div>
+                <div id="analytics-category-bars" style="flex:1;min-width:200px;display:flex;flex-direction:column;gap:10px;"></div>
+              </div>
+            </div>
+            <div class="mc-card" style="padding:20px;">
+              <h3 style="margin:0 0 14px;font-size:14px;font-weight:700;color:#0f172a;">Daily Test Volume</h3>
+              <div id="analytics-daily-volume"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ORDERS -->
+        <section id="view-orders" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="mc-card" style="padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+            <input type="text" id="orders-search" oninput="renderOrders()" placeholder="Search barcode, patient, or doctor..." class="mc-input" style="max-width:420px;" />
+            <button id="btn-create-order" onclick="openNewOrderModal()" class="mc-btn mc-btn-primary"><i class="fa-solid fa-plus"></i> Create Order</button>
+          </div>
+          <div class="mc-card" style="overflow:hidden;">
+            <div class="mc-table-wrap">
+              <table class="mc-table">
+                <thead>
+                  <tr>
+                    <th>Barcode</th>
+                    <th>Patient</th>
+                    <th>Doctor</th>
+                    <th>Date</th>
+                    <th>Stage</th>
+                    <th style="text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="orders-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- PATIENTS -->
+        <section id="view-patients" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="mc-card" style="padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+            <input type="text" id="patients-search" oninput="renderPatients()" placeholder="Search patient name or mobile..." class="mc-input" style="max-width:420px;" />
+            <button id="btn-add-patient" onclick="openPatientModal()" class="mc-btn mc-btn-primary"><i class="fa-solid fa-user-plus"></i> Register Patient</button>
+          </div>
+          <div class="mc-card" style="overflow:hidden;">
+            <div class="mc-table-wrap">
+              <table class="mc-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Gender / DOB</th>
+                    <th>Mobile</th>
+                    <th style="text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="patients-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- DOCTORS -->
+        <section id="view-doctors" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="mc-card" style="padding:14px 18px;display:flex;align-items:center;justify-content:space-between;">
+            <h3 style="margin:0;font-size:14px;font-weight:700;">Referring Doctors</h3>
+            <button id="btn-add-doctor" onclick="openDoctorModal()" class="mc-btn mc-btn-primary"><i class="fa-solid fa-plus"></i> Add Doctor</button>
+          </div>
+          <div id="doctors-grid" class="mc-grid-3"></div>
+        </section>
+
+        <!-- CATALOG -->
+        <section id="view-catalog" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="mc-card" style="padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+            <input type="text" id="catalog-search" oninput="renderCatalog()" placeholder="Search test name or category..." class="mc-input" style="max-width:380px;" />
+            <button id="btn-add-test" onclick="openTestModal()" class="mc-btn mc-btn-primary"><i class="fa-solid fa-plus"></i> Add Test</button>
+          </div>
+          <div class="mc-card" style="overflow:hidden;">
+            <div class="mc-table-wrap">
+              <table class="mc-table">
+                <thead>
+                  <tr>
+                    <th>Test Name</th>
+                    <th>Category</th>
+                    <th>Unit</th>
+                    <th>Male Range</th>
+                    <th>Female Range</th>
+                    <th>Price</th>
+                    <th style="text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="catalog-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- USERS -->
+        <section id="view-users" class="hidden" style="display:flex;flex-direction:column;gap:16px;">
+          <div class="mc-card" style="padding:14px 18px;display:flex;align-items:center;justify-content:space-between;">
+            <div>
+              <h3 style="margin:0;font-size:14px;font-weight:700;">Staff Accounts &amp; Roles</h3>
+              <div style="font-size:12px;color:#64748b;">Admin, Lab Manager, Technician, Receptionist</div>
+            </div>
+            <button onclick="openUserModal()" class="mc-btn mc-btn-primary"><i class="fa-solid fa-user-plus"></i> Add User</button>
+          </div>
+          <div class="mc-card" style="overflow:hidden;">
+            <div class="mc-table-wrap">
+              <table class="mc-table">
+                <thead>
+                  <tr>
+                    <th>Name</th>
+                    <th>Username</th>
+                    <th>Role</th>
+                    <th style="text-align:right;">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="users-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Generic Modal -->
+  <div id="modal-overlay" class="mc-overlay hidden">
+    <div class="mc-modal">
+      <div style="padding:16px 22px;border-bottom:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;">
+        <h3 id="modal-title" style="margin:0;font-size:15px;font-weight:700;color:#0f172a;">Modal</h3>
+        <button onclick="closeModal()" class="mc-btn mc-btn-secondary" style="padding:6px 10px;"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="modal-body" style="padding:22px;overflow-y:auto;flex:1;"></div>
+    </div>
+  </div>
+
+  <!-- Report Modal -->
+  <div id="report-modal-overlay" class="mc-overlay hidden">
+    <div class="mc-modal" style="max-width:900px;">
+      <div class="no-print" style="padding:14px 22px;border-bottom:1px solid #e2e8f0;background:#f8fafc;display:flex;align-items:center;justify-content:space-between;">
+        <span style="font-size:14px;font-weight:700;color:#0f172a;">Laboratory Report Preview</span>
+        <div style="display:flex;gap:8px;">
+          <button id="report-print-btn" onclick="triggerPrintReport()" class="mc-btn mc-btn-primary">
+            <i class="fa-solid fa-print"></i> Print A4 Report
+          </button>
+          <button onclick="closeReportModal()" class="mc-btn mc-btn-secondary">Close</button>
+        </div>
+      </div>
+      <div style="padding:22px;overflow-y:auto;flex:1;background:#f1f5f9;">
+        <div id="printable-report-area" style="background:#fff;max-width:780px;margin:0 auto;padding:32px;border-radius:14px;border:1px solid #e2e8f0;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'medcore_lims_state_v3';
+      const SESSION_KEY = 'medcore_lims_session_v3';
+      const DEFAULT_ADMIN = { id: 'admin-1', FName: 'Lab', LName: 'Administrator', Username: 'admin', Password: 'admin123', AccessLevel: 'Admin' };
+
+      const SEED_TESTS = [
+        { id: 't-1', Category: 'Biochemistry', TestName: 'Fasting Blood Sugar (FBS)', Unit: 'mg/dL', NormalRangeMale: '70-100', NormalRangeFemale: '70-100', Price: 6 },
+        { id: 't-2', Category: 'Biochemistry', TestName: 'Creatinine', Unit: 'mg/dL', NormalRangeMale: '0.7-1.3', NormalRangeFemale: '0.6-1.1', Price: 8 },
+        { id: 't-3', Category: 'Hematology', TestName: 'Hemoglobin (Hb)', Unit: 'g/dL', NormalRangeMale: '13.5-17.5', NormalRangeFemale: '12.0-16.0', Price: 6 },
+        { id: 't-4', Category: 'Hematology', TestName: 'RBC Count', Unit: '10^6/uL', NormalRangeMale: '4.5-5.9', NormalRangeFemale: '4.1-5.1', Price: 6 },
+        { id: 't-5', Category: 'Hormones', TestName: 'TSH', Unit: 'mIU/L', NormalRangeMale: '0.4-4.0', NormalRangeFemale: '0.4-4.0', Price: 16 },
+        { id: 't-6', Category: 'Hormones', TestName: 'Total Testosterone', Unit: 'ng/dL', NormalRangeMale: '280-1100', NormalRangeFemale: '15-70', Price: 22 }
+      ];
+
+      function buildSeedState() {
+        const todayIso = new Date().toISOString();
+        return {
+          users: [
+            DEFAULT_ADMIN,
+            { id: 'mgr-1', FName: 'Sara', LName: 'Mansoor', Username: 'manager', Password: '123', AccessLevel: 'Lab Manager' },
+            { id: 'tech-1', FName: 'Omar', LName: 'Ali', Username: 'tech', Password: '123', AccessLevel: 'Technician' }
+          ],
+          patients: [
+            { id: 'p-1', FName: 'Dara', LName: 'Karim', Gender: 'Male', DOB: '1991-04-12', Mobile: '0770 111 2233' },
+            { id: 'p-2', FName: 'Hana', LName: 'Mahmoud', Gender: 'Female', DOB: '1996-09-21', Mobile: '0770 444 5566' },
+            { id: 'p-3', FName: 'Zana', LName: 'Rasheed', Gender: 'Male', DOB: '1984-01-08', Mobile: '0750 888 9900' },
+            { id: 'p-4', FName: 'Nadia', LName: 'Salih', Gender: 'Female', DOB: '1999-11-30', Mobile: '0771 222 1100' }
+          ],
+          doctors: [
+            { id: 'doc-1', DrName: 'Dr. Ahmed Hassan', DrDescription: 'Internal Medicine' },
+            { id: 'doc-2', DrName: 'Dr. Layla Kareem', DrDescription: 'Endocrinology' }
+          ],
+          tests: SEED_TESTS.slice(),
+          testRecords: [
+            { id: 'ord-1', SampleBarcode: 'LAB-100401', PatientID: 'p-1', DoctorID: 'doc-1', OrderDate: todayIso },
+            { id: 'ord-2', SampleBarcode: 'LAB-100402', PatientID: 'p-2', DoctorID: 'doc-2', OrderDate: todayIso },
+            { id: 'ord-3', SampleBarcode: 'LAB-100403', PatientID: 'p-3', DoctorID: 'doc-1', OrderDate: todayIso },
+            { id: 'ord-4', SampleBarcode: 'LAB-100404', PatientID: 'p-4', DoctorID: 'doc-2', OrderDate: todayIso }
+          ],
+          patientTests: [
+            // Waiting (no tests done)
+            { id: 'pt-1', TestRecordID: 'ord-1', TestID: 't-1', TestResult: '', Flag: '', Accepted: false },
+            { id: 'pt-2', TestRecordID: 'ord-1', TestID: 't-3', TestResult: '', Flag: '', Accepted: false },
+            // Partial save (some done, none accepted)
+            { id: 'pt-3', TestRecordID: 'ord-2', TestID: 't-3', TestResult: '13.2', Flag: 'Normal', Accepted: false },
+            { id: 'pt-4', TestRecordID: 'ord-2', TestID: 't-5', TestResult: '', Flag: '', Accepted: false },
+            // Full save (all done, none accepted -> locked)
+            { id: 'pt-5', TestRecordID: 'ord-3', TestID: 't-1', TestResult: '92', Flag: 'Normal', Accepted: false },
+            { id: 'pt-6', TestRecordID: 'ord-3', TestID: 't-2', TestResult: '1.1', Flag: 'Normal', Accepted: false },
+            // Full finish (all done & accepted -> printable)
+            { id: 'pt-7', TestRecordID: 'ord-4', TestID: 't-3', TestResult: '12.8', Flag: 'Normal', Accepted: true },
+            { id: 'pt-8', TestRecordID: 'ord-4', TestID: 't-5', TestResult: '2.1', Flag: 'Normal', Accepted: true }
+          ]
+        };
+      }
+
+      let state = buildSeedState();
+      let sessionUser = null;
+      let activeStage = 'ALL';
+      let dashboardScope = 'ALL';
+      let currentReportOrderId = null;
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            state = Object.assign({}, buildSeedState(), parsed);
+          }
+        } catch (_) {}
+        if (!Array.isArray(state.users) || state.users.length === 0) state.users = [DEFAULT_ADMIN];
+        if (!state.users.some((u) => String(u.Username || '').toLowerCase() === 'admin')) state.users.unshift(DEFAULT_ADMIN);
+        if (!Array.isArray(state.tests) || state.tests.length === 0) state.tests = SEED_TESTS.slice();
+      }
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
+      }
+
+      window.resetSampleData = function () {
+        state = buildSeedState();
+        saveState();
+        renderAll();
+        showToast('Sample LIMS orders & records restored.');
+      };
+
+      function escapeHtml(s) {
+        return String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+      }
+
+      function showToast(msg, type = 'success') {
+        const c = document.getElementById('toast-container');
+        if (!c) return;
+        const bg = type === 'error' ? '#be123c' : type === 'info' ? '#1e293b' : '#0f766e';
+        const el = document.createElement('div');
+        el.style.cssText = `background:${bg};color:#fff;padding:12px 14px;border-radius:12px;font-size:12px;font-weight:600;box-shadow:0 10px 25px rgba(15,23,42,0.2);transition:opacity 0.25s ease;`;
+        el.textContent = msg;
+        c.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 260); }, 2800);
+      }
+
+      window.togglePasswordVisibility = function (inputId, btn) {
+        const inp = document.getElementById(inputId);
+        if (!inp) return;
+        const isPass = inp.type === 'password';
+        inp.type = isPass ? 'text' : 'password';
+        if (btn) btn.innerHTML = `<i class="fa-solid ${isPass ? 'fa-eye-slash' : 'fa-eye'}" style="font-size:13px;"></i>`;
+      };
+
+      function showLoginError(msg) {
+        const el = document.getElementById('login-error');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+      }
+
+      function clearLoginError() {
+        const el = document.getElementById('login-error');
+        if (!el) return;
+        el.textContent = '';
+        el.classList.add('hidden');
+      }
+
+      function canAcceptResultsRole() {
+        return sessionUser?.AccessLevel === 'Admin' || sessionUser?.AccessLevel === 'Lab Manager';
+      }
+
+      function applyRoleUI() {
+        const role = sessionUser?.AccessLevel || 'Technician';
+        const isAdmin = role === 'Admin';
+        const isManagerOrAdmin = role === 'Admin' || role === 'Lab Manager';
+        const canCreate = role === 'Admin' || role === 'Lab Manager' || role === 'Receptionist';
+
+        document.getElementById('nav-users-btn').classList.toggle('hidden', !isAdmin);
+        document.getElementById('btn-new-order-header').classList.toggle('hidden', !canCreate);
+        const btnCreateOrder = document.getElementById('btn-create-order');
+        if (btnCreateOrder) btnCreateOrder.classList.toggle('hidden', !canCreate);
+        const btnAddPatient = document.getElementById('btn-add-patient');
+        if (btnAddPatient) btnAddPatient.classList.toggle('hidden', !canCreate);
+        const btnAddDoctor = document.getElementById('btn-add-doctor');
+        if (btnAddDoctor) btnAddDoctor.classList.toggle('hidden', !isManagerOrAdmin);
+        const btnAddTest = document.getElementById('btn-add-test');
+        if (btnAddTest) btnAddTest.classList.toggle('hidden', !isManagerOrAdmin);
+      }
+
+      function unlockApp(user) {
+        clearLoginError();
+        sessionUser = user;
+        try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(user)); } catch (_) {}
+        document.getElementById('login-overlay').classList.add('hidden');
+        document.getElementById('app-shell').classList.remove('hidden');
+        const fullName = `${user.FName || ''} ${user.LName || ''}`.trim() || user.Username;
+        document.getElementById('active-user-name').textContent = fullName;
+        document.getElementById('active-user-role').textContent = user.AccessLevel;
+        document.getElementById('active-user-initials').textContent = fullName.slice(0, 2).toUpperCase();
+        applyRoleUI();
+        switchView('dashboard');
+      }
+
+      window.handleLogin = function (e) {
+        if (e) e.preventDefault();
+        loadState();
+        const u = (document.getElementById('login-username')?.value || '').trim().toLowerCase();
+        const p = (document.getElementById('login-password')?.value || '').trim();
+        if (!u || !p) { showLoginError('Please enter username and password.'); return false; }
+
+        const matched = state.users.find((x) => {
+          const xu = String(x.Username || '').trim().toLowerCase();
+          const xp = String(x.Password || '').trim();
+          return (xu === u || xu.split('@')[0] === u) && xp === p;
+        });
+        if (matched) { unlockApp(matched); return false; }
+        if (u === 'admin' && p === 'admin123') { unlockApp(DEFAULT_ADMIN); return false; }
+
+        showLoginError('Invalid username or password.');
+        return false;
+      };
+
+      window.logoutUser = function () {
+        sessionUser = null;
+        try { sessionStorage.removeItem(SESSION_KEY); } catch (_) {}
+        document.getElementById('app-shell').classList.add('hidden');
+        document.getElementById('login-overlay').classList.remove('hidden');
+        document.getElementById('login-password').value = '';
+      };
+
+      window.toggleSidebar = function (open) {
+        const sb = document.getElementById('sidebar');
+        const bd = document.getElementById('sidebar-backdrop');
+        if (sb) sb.classList.toggle('is-open', Boolean(open));
+        if (bd) bd.classList.toggle('hidden', !open);
+      };
+
+      window.switchView = function (view) {
+        if (view === 'users' && sessionUser?.AccessLevel !== 'Admin') view = 'dashboard';
+        document.querySelectorAll('section[id^="view-"]').forEach((s) => s.classList.add('hidden'));
+        const target = document.getElementById(`view-${view}`);
+        if (target) target.classList.remove('hidden');
+
+        const titles = {
+          dashboard: 'Dashboard',
+          analytics: 'Analytics',
+          orders: 'Lab Orders & Results',
+          patients: 'Patients & History',
+          doctors: 'Referring Doctors',
+          catalog: 'Categories & Tests',
+          users: 'Users & Roles'
+        };
+        document.getElementById('page-title').textContent = titles[view] || 'MedCore LIMS';
+
+        document.querySelectorAll('.nav-btn').forEach((b) => {
+          const active = b.dataset.view === view;
+          b.style.background = active ? '#f0fdfa' : 'transparent';
+          b.style.color = active ? '#0f766e' : '#475569';
+          b.style.fontWeight = active ? '700' : '600';
+        });
+        toggleSidebar(false);
+        renderAll();
+      };
+
+      function getOrderStage(orderId) {
+        const pts = state.patientTests.filter((pt) => pt.TestRecordID === orderId);
+        const total = pts.length;
+        if (total === 0) return { key: 'WAITING', label: 'Waiting', badgeClass: 'badge-waiting', done: 0, accepted: 0, total: 0 };
+        const done = pts.filter((pt) => String(pt.TestResult || '').trim() !== '').length;
+        const accepted = pts.filter((pt) => Boolean(pt.Accepted) && String(pt.TestResult || '').trim() !== '').length;
+        if (done === 0) return { key: 'WAITING', label: 'Waiting', badgeClass: 'badge-waiting', done, accepted, total };
+        if (done < total) return { key: 'PARTIAL_SAVE', label: 'Partial save', badgeClass: 'badge-partial-save', done, accepted, total };
+        if (accepted === 0) return { key: 'FULL_SAVE', label: 'Full save', badgeClass: 'badge-full-save', done, accepted, total };
+        if (accepted < total) return { key: 'PARTIAL_FINISH', label: 'Partial finish', badgeClass: 'badge-partial-finish', done, accepted, total };
+        return { key: 'FULL_FINISH', label: 'Full finish', badgeClass: 'badge-full-finish', done, accepted, total };
+      }
+
+      function isOrderPrintReady(orderId) {
+        const pts = state.patientTests.filter((pt) => pt.TestRecordID === orderId);
+        return pts.length > 0 && pts.every((pt) => Boolean(pt.Accepted) && String(pt.TestResult || '').trim() !== '');
+      }
+
+      function getRangeForGender(test, gender) {
+        if (!test) return '—';
+        return gender === 'Female' ? (test.NormalRangeFemale || test.NormalRangeMale || '—') : (test.NormalRangeMale || test.NormalRangeFemale || '—');
+      }
+
+      function computeFlag(valStr, rangeStr) {
+        const val = parseFloat(String(valStr || '').trim());
+        if (isNaN(val) || !rangeStr) return '';
+        const m = String(rangeStr).match(/(-?\d+(?:\.\d+)?)\s*-\s*(-?\d+(?:\.\d+)?)/);
+        if (!m) return 'Normal';
+        const min = parseFloat(m[1]), max = parseFloat(m[2]);
+        if (val < min) return 'Low';
+        if (val > max) return 'High';
+        return 'Normal';
+      }
+
+      window.filterDashboardStage = function (stage) {
+        activeStage = stage;
+        document.querySelectorAll('.stage-tab').forEach((b) => b.classList.toggle('is-active', b.dataset.stage === stage));
+        const tTab = document.getElementById('summary-tab-today');
+        const pTab = document.getElementById('summary-tab-pending');
+        const cTab = document.getElementById('summary-tab-completed');
+        const isPending = stage === 'WAITING' || stage === 'PARTIAL_SAVE' || stage === 'FULL_SAVE';
+        if (tTab && pTab && cTab) {
+          tTab.classList.toggle('is-active-today', stage === 'ALL');
+          pTab.classList.toggle('is-active-pending', isPending);
+          cTab.classList.toggle('is-active-completed', stage === 'FULL_FINISH');
+          tTab.setAttribute('aria-selected', String(stage === 'ALL'));
+          pTab.setAttribute('aria-selected', String(isPending));
+          cTab.setAttribute('aria-selected', String(stage === 'FULL_FINISH'));
+        }
+        renderDashboard();
+      };
+
+      window.setDashboardScope = function (scope) {
+        dashboardScope = scope;
+        const todayBtn = document.getElementById('scope-today-btn');
+        const allBtn = document.getElementById('scope-all-btn');
+        if (todayBtn && allBtn) {
+          todayBtn.className = `mc-btn ${scope === 'TODAY' ? 'mc-btn-soft' : 'mc-btn-secondary'}`;
+          allBtn.className = `mc-btn ${scope === 'ALL' ? 'mc-btn-soft' : 'mc-btn-secondary'}`;
+        }
+        renderDashboard();
+      };
+
+      function renderDashboard() {
+        const today = new Date().toISOString().split('T')[0];
+        const todayOrders = state.testRecords.filter((r) => (r.OrderDate || '').startsWith(today));
+        const scoped = dashboardScope === 'TODAY' ? todayOrders : state.testRecords;
+
+        const counts = { ALL: scoped.length, WAITING: 0, PARTIAL_SAVE: 0, FULL_SAVE: 0, PARTIAL_FINISH: 0, FULL_FINISH: 0 };
+        scoped.forEach((r) => { const st = getOrderStage(r.id); counts[st.key] = (counts[st.key] || 0) + 1; });
+
+        Object.keys(counts).forEach((k) => {
+          const el = document.getElementById(`count-${k}`);
+          if (el) el.textContent = `(${counts[k]})`;
+        });
+        document.getElementById('kpi-today-patients').textContent = new Set(todayOrders.map((r) => r.PatientID)).size;
+        document.getElementById('kpi-pending-tests').textContent = counts.WAITING + counts.PARTIAL_SAVE + counts.FULL_SAVE;
+        document.getElementById('kpi-completed-reports').textContent = counts.FULL_FINISH;
+
+        const rows = scoped.filter((r) => activeStage === 'ALL' || getOrderStage(r.id).key === activeStage);
+        const tbody = document.getElementById('dashboard-orders-tbody');
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="6" style="padding:32px;text-align:center;color:#94a3b8;">No patients in this stage.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = rows.map((r) => {
+          const p = state.patients.find((x) => x.id === r.PatientID);
+          const st = getOrderStage(r.id);
+          const canPrint = isOrderPrintReady(r.id);
+          return `
+            <tr>
+              <td style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;font-weight:700;color:#0f766e;">${escapeHtml(r.SampleBarcode)}</td>
+              <td style="font-weight:600;color:#0f172a;">${escapeHtml(p ? `${p.FName} ${p.LName}` : 'Unknown')}</td>
+              <td style="color:#475569;">${escapeHtml(p?.Gender || '—')}</td>
+              <td style="color:#475569;font-size:12px;">${st.done}/${st.total} saved &bull; ${st.accepted}/${st.total} accepted</td>
+              <td><span class="badge ${st.badgeClass}">${escapeHtml(st.label)}</span></td>
+              <td style="text-align:right;white-space:nowrap;">
+                <button onclick="openResultsModal('${r.id}')" class="mc-btn mc-btn-soft" style="padding:6px 10px;margin-right:4px;">Results</button>
+                <button onclick="openReportModal('${r.id}')" ${canPrint ? '' : 'disabled'} class="mc-btn ${canPrint ? 'mc-btn-primary' : 'mc-btn-secondary'}" style="padding:6px 10px;" title="${canPrint ? 'Print Report' : 'Locked until all tests are accepted by Admin or Lab Manager'}">
+                  <i class="fa-solid ${canPrint ? 'fa-print' : 'fa-lock'}"></i> Report
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      window.renderAnalytics = function () {
+        const donutEl = document.getElementById('analytics-donut-chart');
+        const barsEl = document.getElementById('analytics-category-bars');
+        const volEl = document.getElementById('analytics-daily-volume');
+        if (!donutEl || !barsEl || !volEl) return;
+
+        const palette = ['#0d9488', '#2563eb', '#d97706', '#7c3aed', '#db2777'];
+        const catCounts = {};
+        state.patientTests.forEach((pt) => {
+          const t = state.tests.find((x) => x.id === pt.TestID);
+          const cat = t?.Category || 'General';
+          catCounts[cat] = (catCounts[cat] || 0) + 1;
+        });
+        const entries = Object.entries(catCounts).sort((a, b) => b[1] - a[1]);
+        const totalTests = entries.reduce((acc, [, n]) => acc + n, 0) || 1;
+
+        // SVG Donut
+        let offset = 0;
+        const radius = 52, circ = 2 * Math.PI * radius;
+        const circles = entries.map(([cat, n], i) => {
+          const frac = n / totalTests;
+          const dash = frac * circ;
+          const seg = `<circle cx="70" cy="70" r="${radius}" fill="none" stroke="${palette[i % palette.length]}" stroke-width="18" stroke-dasharray="${dash} ${circ}" stroke-dashoffset="${-offset}" transform="rotate(-90 70 70)" />`;
+          offset += dash;
+          return seg;
+        }).join('');
+        donutEl.innerHTML = `<svg viewBox="0 0 140 140" style="width:140px;height:140px;">
+          <circle cx="70" cy="70" r="${radius}" fill="none" stroke="#e2e8f0" stroke-width="18" />
+          ${circles}
+          <text x="70" y="67" text-anchor="middle" font-size="20" font-weight="800" fill="#0f172a">${state.patientTests.length}</text>
+          <text x="70" y="84" text-anchor="middle" font-size="10" font-weight="600" fill="#64748b">TESTS</text>
+        </svg>`;
+
+        barsEl.innerHTML = entries.length ? entries.map(([cat, n], i) => {
+          const pct = Math.round((n / totalTests) * 100);
+          const color = palette[i % palette.length];
+          return `<div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:600;color:#334155;margin-bottom:4px;">
+              <span><span style="display:inline-block;width:9px;height:9px;border-radius:999px;background:${color};margin-right:6px;"></span>${escapeHtml(cat)}</span>
+              <span>${n} (${pct}%)</span>
+            </div>
+            <div style="height:7px;background:#f1f5f9;border-radius:999px;overflow:hidden;">
+              <div style="height:100%;width:${pct}%;background:${color};border-radius:999px;"></div>
+            </div>
+          </div>`;
+        }).join('') : '<div style="font-size:12px;color:#94a3b8;">No test records yet.</div>';
+
+        const dayCounts = {};
+        state.testRecords.forEach((r) => {
+          const day = (r.OrderDate || '').split('T')[0] || 'Today';
+          dayCounts[day] = (dayCounts[day] || 0) + state.patientTests.filter((pt) => pt.TestRecordID === r.id).length;
+        });
+        const days = Object.entries(dayCounts).slice(-6);
+        const maxVal = Math.max(1, ...days.map(([, n]) => n));
+        volEl.innerHTML = days.length ? `<svg viewBox="0 0 420 170" style="width:100%;height:170px;">
+          ${days.map(([day, n], i) => {
+            const barW = 48, gap = 20, x = 24 + i * (barW + gap);
+            const h = Math.round((n / maxVal) * 110);
+            const y = 132 - h;
+            return `<g>
+              <text x="${x + barW / 2}" y="${y - 6}" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a">${n}</text>
+              <rect x="${x}" y="${y}" width="${barW}" height="${h}" rx="8" fill="#0d9488" />
+              <text x="${x + barW / 2}" y="152" text-anchor="middle" font-size="10" fill="#64748b">${escapeHtml(day.slice(5))}</text>
+            </g>`;
+          }).join('')}
+        </svg>` : '<div style="font-size:12px;color:#94a3b8;">No daily volume yet.</div>';
+      };
+
+      window.renderOrders = function () {
+        const q = (document.getElementById('orders-search')?.value || '').toLowerCase();
+        const rows = state.testRecords.filter((r) => {
+          const p = state.patients.find((x) => x.id === r.PatientID);
+          const d = state.doctors.find((x) => x.id === r.DoctorID);
+          return !q || `${r.SampleBarcode} ${p?.FName || ''} ${p?.LName || ''} ${d?.DrName || ''}`.toLowerCase().includes(q);
+        });
+        document.getElementById('orders-table-body').innerHTML = rows.map((r) => {
+          const p = state.patients.find((x) => x.id === r.PatientID);
+          const d = state.doctors.find((x) => x.id === r.DoctorID);
+          const st = getOrderStage(r.id);
+          const canPrint = isOrderPrintReady(r.id);
+          return `<tr>
+            <td style="font-family:monospace;font-weight:700;color:#0f766e;">${escapeHtml(r.SampleBarcode)}</td>
+            <td style="font-weight:600;">${escapeHtml(p ? `${p.FName} ${p.LName}` : '—')}</td>
+            <td>${escapeHtml(d?.DrName || '—')}</td>
+            <td>${escapeHtml((r.OrderDate || '').split('T')[0])}</td>
+            <td><span class="badge ${st.badgeClass}">${escapeHtml(st.label)}</span></td>
+            <td style="text-align:right;white-space:nowrap;">
+              <button onclick="openResultsModal('${r.id}')" class="mc-btn mc-btn-soft" style="padding:6px 10px;margin-right:4px;">Results</button>
+              <button onclick="openReportModal('${r.id}')" ${canPrint ? '' : 'disabled'} class="mc-btn ${canPrint ? 'mc-btn-primary' : 'mc-btn-secondary'}" style="padding:6px 10px;">
+                <i class="fa-solid ${canPrint ? 'fa-print' : 'fa-lock'}"></i> Report
+              </button>
+            </td>
+          </tr>`;
+        }).join('') || `<tr><td colspan="6" style="padding:28px;text-align:center;color:#94a3b8;">No orders found.</td></tr>`;
+      };
+
+      window.renderPatients = function () {
+        const q = (document.getElementById('patients-search')?.value || '').toLowerCase();
+        const rows = state.patients.filter((p) => !q || `${p.FName} ${p.LName} ${p.Mobile}`.toLowerCase().includes(q));
+        document.getElementById('patients-table-body').innerHTML = rows.map((p) => `<tr>
+          <td style="font-weight:600;">${escapeHtml(`${p.FName} ${p.LName}`)}</td>
+          <td>${escapeHtml(p.Gender)} &bull; ${escapeHtml(p.DOB || '—')}</td>
+          <td>${escapeHtml(p.Mobile || '—')}</td>
+          <td style="text-align:right;"><button onclick="openPatientModal('${p.id}')" class="mc-btn mc-btn-secondary" style="padding:6px 10px;">Edit</button></td>
+        </tr>`).join('') || `<tr><td colspan="4" style="padding:28px;text-align:center;color:#94a3b8;">No patients found.</td></tr>`;
+      };
+
+      window.renderDoctors = function () {
+        document.getElementById('doctors-grid').innerHTML = state.doctors.map((d) => `<div class="mc-card" style="padding:16px;">
+          <div style="font-weight:700;font-size:14px;color:#0f172a;">${escapeHtml(d.DrName)}</div>
+          <div style="font-size:12px;color:#64748b;margin-top:4px;">${escapeHtml(d.DrDescription || 'General')}</div>
+        </div>`).join('');
+      };
+
+      window.renderCatalog = function () {
+        const q = (document.getElementById('catalog-search')?.value || '').toLowerCase();
+        const rows = state.tests.filter((t) => !q || `${t.TestName} ${t.Category}`.toLowerCase().includes(q));
+        document.getElementById('catalog-table-body').innerHTML = rows.map((t) => `<tr>
+          <td style="font-weight:600;">${escapeHtml(t.TestName)}</td>
+          <td>${escapeHtml(t.Category)}</td>
+          <td>${escapeHtml(t.Unit)}</td>
+          <td style="font-family:monospace;color:#1d4ed8;">${escapeHtml(t.NormalRangeMale)}</td>
+          <td style="font-family:monospace;color:#be185d;">${escapeHtml(t.NormalRangeFemale)}</td>
+          <td style="font-weight:700;">$${Number(t.Price || 0).toFixed(2)}</td>
+          <td style="text-align:right;"><button onclick="openTestModal('${t.id}')" class="mc-btn mc-btn-secondary" style="padding:6px 10px;">Edit</button></td>
+        </tr>`).join('');
+      };
+
+      window.renderUsers = function () {
+        document.getElementById('users-table-body').innerHTML = state.users.map((u) => `<tr>
+          <td style="font-weight:600;">${escapeHtml(`${u.FName || ''} ${u.LName || ''}`.trim())}</td>
+          <td style="font-family:monospace;">${escapeHtml(u.Username)}</td>
+          <td><span class="badge badge-full-finish">${escapeHtml(u.AccessLevel)}</span></td>
+          <td style="text-align:right;"><button onclick="openUserModal('${u.id}')" class="mc-btn mc-btn-secondary" style="padding:6px 10px;">Edit</button></td>
+        </tr>`).join('');
+      };
+
+      function renderAll() {
+        renderDashboard(); renderAnalytics(); renderOrders(); renderPatients(); renderDoctors(); renderCatalog(); renderUsers();
+      }
+
+      function openModal(title, html) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-body').innerHTML = html;
+        document.getElementById('modal-overlay').classList.remove('hidden');
+      }
+      window.closeModal = () => document.getElementById('modal-overlay').classList.add('hidden');
+
+      window.openPatientModal = function (id) {
+        const p = id ? state.patients.find((x) => x.id === id) : {};
+        openModal(id ? 'Edit Patient' : 'Register Patient', `<form onsubmit="savePatient(event,'${id || ''}')" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="mc-grid-2">
+            <input name="FName" required placeholder="First Name" value="${escapeHtml(p?.FName || '')}" class="mc-input" />
+            <input name="LName" required placeholder="Last Name" value="${escapeHtml(p?.LName || '')}" class="mc-input" />
+          </div>
+          <div class="mc-grid-3">
+            <select name="Gender" class="mc-select"><option value="Male" ${p?.Gender === 'Male' ? 'selected' : ''}>Male</option><option value="Female" ${p?.Gender === 'Female' ? 'selected' : ''}>Female</option></select>
+            <input type="date" name="DOB" value="${escapeHtml(p?.DOB || '')}" class="mc-input" />
+            <input name="Mobile" placeholder="Mobile" value="${escapeHtml(p?.Mobile || '')}" class="mc-input" />
+          </div>
+          <button type="submit" class="mc-btn mc-btn-primary" style="align-self:flex-start;">Save Patient</button>
+        </form>`);
+      };
+
+      window.savePatient = function (e, id) {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(e.target).entries());
+        if (id) state.patients = state.patients.map((x) => x.id === id ? Object.assign({}, x, data) : x);
+        else state.patients.push(Object.assign({ id: 'p-' + Date.now() }, data));
+        saveState(); closeModal(); renderAll(); showToast('Patient saved.');
+      };
+
+      window.openDoctorModal = function () {
+        openModal('Add Referring Doctor', `<form onsubmit="saveDoctor(event)" style="display:flex;flex-direction:column;gap:12px;">
+          <input name="DrName" required placeholder="Doctor Name" class="mc-input" />
+          <input name="DrDescription" placeholder="Specialty" class="mc-input" />
+          <button type="submit" class="mc-btn mc-btn-primary" style="align-self:flex-start;">Save Doctor</button>
+        </form>`);
+      };
+
+      window.saveDoctor = function (e) {
+        e.preventDefault();
+        state.doctors.push(Object.assign({ id: 'doc-' + Date.now() }, Object.fromEntries(new FormData(e.target).entries())));
+        saveState(); closeModal(); renderDoctors(); showToast('Doctor added.');
+      };
+
+      window.openTestModal = function (id) {
+        const t = id ? state.tests.find((x) => x.id === id) : {};
+        openModal(id ? 'Edit Test' : 'Add Test', `<form onsubmit="saveTest(event,'${id || ''}')" style="display:flex;flex-direction:column;gap:12px;">
+          <input name="TestName" required placeholder="Test Name" value="${escapeHtml(t?.TestName || '')}" class="mc-input" />
+          <div class="mc-grid-2">
+            <input name="Category" required placeholder="Category" value="${escapeHtml(t?.Category || 'Biochemistry')}" class="mc-input" />
+            <input name="Unit" placeholder="Unit" value="${escapeHtml(t?.Unit || '')}" class="mc-input" />
+          </div>
+          <div class="mc-grid-3">
+            <input name="NormalRangeMale" placeholder="Male Range" value="${escapeHtml(t?.NormalRangeMale || '')}" class="mc-input" />
+            <input name="NormalRangeFemale" placeholder="Female Range" value="${escapeHtml(t?.NormalRangeFemale || '')}" class="mc-input" />
+            <input type="number" step="0.01" name="Price" placeholder="Price" value="${escapeHtml(t?.Price ?? 10)}" class="mc-input" />
+          </div>
+          <button type="submit" class="mc-btn mc-btn-primary" style="align-self:flex-start;">Save Test</button>
+        </form>`);
+      };
+
+      window.saveTest = function (e, id) {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(e.target).entries());
+        data.Price = parseFloat(data.Price) || 0;
+        if (id) state.tests = state.tests.map((x) => x.id === id ? Object.assign({}, x, data) : x);
+        else state.tests.push(Object.assign({ id: 't-' + Date.now() }, data));
+        saveState(); closeModal(); renderCatalog(); showToast('Test saved.');
+      };
+
+      window.openUserModal = function (id) {
+        const u = id ? state.users.find((x) => x.id === id) : {};
+        openModal(id ? 'Edit User' : 'Add Staff User', `<form onsubmit="saveUser(event,'${id || ''}')" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="mc-grid-2">
+            <input name="FName" required placeholder="First Name" value="${escapeHtml(u?.FName || '')}" class="mc-input" />
+            <input name="LName" required placeholder="Last Name" value="${escapeHtml(u?.LName || '')}" class="mc-input" />
+          </div>
+          <div class="mc-grid-2">
+            <input name="Username" required placeholder="Username" value="${escapeHtml(u?.Username || '')}" class="mc-input" />
+            <input name="Password" required placeholder="Password" value="${escapeHtml(u?.Password || '')}" class="mc-input" />
+          </div>
+          <select name="AccessLevel" class="mc-select">
+            <option value="Admin" ${u?.AccessLevel === 'Admin' ? 'selected' : ''}>Admin</option>
+            <option value="Lab Manager" ${u?.AccessLevel === 'Lab Manager' ? 'selected' : ''}>Lab Manager</option>
+            <option value="Technician" ${u?.AccessLevel === 'Technician' ? 'selected' : ''}>Technician</option>
+            <option value="Receptionist" ${u?.AccessLevel === 'Receptionist' ? 'selected' : ''}>Receptionist</option>
+          </select>
+          <button type="submit" class="mc-btn mc-btn-primary" style="align-self:flex-start;">Save User</button>
+        </form>`);
+      };
+
+      window.saveUser = function (e, id) {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(e.target).entries());
+        data.Username = data.Username.trim().toLowerCase();
+        if (id) state.users = state.users.map((x) => x.id === id ? Object.assign({}, x, data) : x);
+        else state.users.push(Object.assign({ id: 'u-' + Date.now() }, data));
+        saveState(); closeModal(); renderUsers(); showToast('User saved.');
+      };
+
+      window.openNewOrderModal = function () {
+        if (!state.patients.length) { showToast('Register a patient first.', 'error'); return; }
+        const pOpts = state.patients.map((p) => `<option value="${p.id}">${escapeHtml(`${p.FName} ${p.LName}`)} (${escapeHtml(p.Gender)})</option>`).join('');
+        const dOpts = state.doctors.map((d) => `<option value="${d.id}">${escapeHtml(d.DrName)}</option>`).join('');
+        const tChecks = state.tests.map((t) => `<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid #e2e8f0;border-radius:10px;font-size:12px;cursor:pointer;">
+          <input type="checkbox" name="tests" value="${t.id}" /> <span><strong>${escapeHtml(t.TestName)}</strong> <span style="color:#64748b;">(${escapeHtml(t.Category)})</span></span>
+        </label>`).join('');
+        openModal('Create Lab Order', `<form onsubmit="submitNewOrder(event)" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="mc-grid-2">
+            <select name="PatientID" class="mc-select">${pOpts}</select>
+            <select name="DoctorID" class="mc-select">${dOpts}</select>
+          </div>
+          <div style="max-height:220px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;padding:4px;">${tChecks}</div>
+          <button type="submit" class="mc-btn mc-btn-primary" style="align-self:flex-start;">Create Order</button>
+        </form>`);
+      };
+
+      window.submitNewOrder = function (e) {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const selected = fd.getAll('tests');
+        if (!selected.length) { showToast('Select at least one test.', 'error'); return; }
+        const recId = 'ord-' + Date.now();
+        const barcode = 'LAB-' + Math.floor(100000 + Math.random() * 900000);
+        state.testRecords.unshift({ id: recId, SampleBarcode: barcode, PatientID: fd.get('PatientID'), DoctorID: fd.get('DoctorID'), OrderDate: new Date().toISOString() });
+        selected.forEach((tid, idx) => state.patientTests.push({ id: `${recId}-${idx}`, TestRecordID: recId, TestID: tid, TestResult: '', Flag: '', Accepted: false }));
+        saveState(); closeModal(); renderAll(); showToast(`Order ${barcode} created.`);
+      };
+
+      window.acceptAllTestsModal = function () {
+        if (!canAcceptResultsRole()) { showToast('Only Admin or Lab Manager can accept tests.', 'error'); return; }
+        document.querySelectorAll('.acc-input:not(:disabled)').forEach((c) => { c.checked = true; });
+      };
+
+      window.openResultsModal = function (orderId) {
+        const rec = state.testRecords.find((r) => r.id === orderId);
+        const p = state.patients.find((x) => x.id === rec?.PatientID);
+        const pts = state.patientTests.filter((pt) => pt.TestRecordID === orderId);
+        const canAccept = canAcceptResultsRole();
+
+        const rows = pts.map((pt) => {
+          const t = state.tests.find((x) => x.id === pt.TestID);
+          const range = getRangeForGender(t, p?.Gender);
+          return `<div style="display:grid;grid-template-columns:1.4fr 1fr auto;gap:10px;align-items:center;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+            <div>
+              <div style="font-size:13px;font-weight:700;color:#0f172a;">${escapeHtml(t?.TestName || '')}</div>
+              <div style="font-size:11px;color:#64748b;">${escapeHtml(p?.Gender || '')} Range: ${escapeHtml(range)} ${escapeHtml(t?.Unit || '')}</div>
+            </div>
+            <input data-ptid="${pt.id}" data-range="${escapeHtml(range)}" value="${escapeHtml(pt.TestResult || '')}" placeholder="Enter value" class="res-input mc-input" style="padding:7px 10px;font-size:13px;" />
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#0f766e;opacity:${canAccept ? '1' : '0.45'};cursor:${canAccept ? 'pointer' : 'not-allowed'};">
+              <input type="checkbox" class="acc-input" data-ptid="${pt.id}" ${pt.Accepted ? 'checked' : ''} ${canAccept ? '' : 'disabled'} /> Accept
+            </label>
+          </div>`;
+        }).join('');
+
+        openModal(`Results — ${rec?.SampleBarcode || ''}`, `<form onsubmit="saveResults(event,'${orderId}')" style="display:flex;flex-direction:column;gap:12px;">
+          ${canAccept
+            ? '<button type="button" onclick="acceptAllTestsModal()" class="mc-btn mc-btn-soft" style="align-self:flex-start;"><i class="fa-solid fa-check-double"></i> Accept All Tests</button>'
+            : '<div style="font-size:12px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;padding:10px 12px;border-radius:12px;">Only Admin or Lab Manager can accept tests for report printing.</div>'}
+          <div style="display:flex;flex-direction:column;gap:8px;">${rows}</div>
+          <button type="submit" class="mc-btn mc-btn-primary" style="align-self:flex-start;">Save Results</button>
+        </form>`);
+      };
+
+      window.saveResults = function (e, orderId) {
+        e.preventDefault();
+        const canAccept = canAcceptResultsRole();
+        const valMap = {};
+        document.querySelectorAll('.res-input').forEach((i) => { valMap[i.dataset.ptid] = { val: i.value.trim(), flag: computeFlag(i.value.trim(), i.dataset.range) }; });
+        const accMap = {};
+        document.querySelectorAll('.acc-input').forEach((c) => { accMap[c.dataset.ptid] = c.checked; });
+
+        state.patientTests = state.patientTests.map((pt) => {
+          if (pt.TestRecordID !== orderId) return pt;
+          const v = valMap[pt.id] || { val: pt.TestResult, flag: pt.Flag };
+          const hasResult = String(v.val || '').trim() !== '';
+          const nextAccepted = canAccept ? (hasResult && Boolean(accMap[pt.id])) : (hasResult && Boolean(pt.Accepted));
+          return Object.assign({}, pt, { TestResult: v.val, Flag: v.flag, Accepted: nextAccepted });
+        });
+        saveState(); closeModal(); renderAll(); showToast('Results saved.');
+      };
+
+      window.openReportModal = function (orderId) {
+        if (!isOrderPrintReady(orderId)) {
+          showToast('Report locked: all tests must have results and be accepted by Admin or Lab Manager.', 'error');
+          return;
+        }
+        currentReportOrderId = orderId;
+        const rec = state.testRecords.find((r) => r.id === orderId);
+        const p = state.patients.find((x) => x.id === rec?.PatientID);
+        const pts = state.patientTests.filter((pt) => pt.TestRecordID === orderId);
+        const rows = pts.map((pt) => {
+          const t = state.tests.find((x) => x.id === pt.TestID);
+          const range = getRangeForGender(t, p?.Gender);
+          return `<tr>
+            <td style="border:1px solid #cbd5e1;padding:8px 10px;">${escapeHtml(t?.TestName || '')}</td>
+            <td style="border:1px solid #cbd5e1;padding:8px 10px;font-weight:700;">${escapeHtml(pt.TestResult)}</td>
+            <td style="border:1px solid #cbd5e1;padding:8px 10px;">${escapeHtml(t?.Unit || '')}</td>
+            <td style="border:1px solid #cbd5e1;padding:8px 10px;">${escapeHtml(range)}</td>
+            <td style="border:1px solid #cbd5e1;padding:8px 10px;">${escapeHtml(pt.Flag || 'Normal')}</td>
+          </tr>`;
+        }).join('');
+        document.getElementById('printable-report-area').innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #0f766e;padding-bottom:12px;margin-bottom:16px;">
+            <div>
+              <div style="font-size:20px;font-weight:800;color:#0f766e;">MedCore Clinical Laboratory</div>
+              <div style="font-size:12px;color:#64748b;">Verified Diagnostic Report</div>
+            </div>
+            <div style="font-family:monospace;font-size:13px;font-weight:700;color:#0f172a;">${escapeHtml(rec.SampleBarcode)}</div>
+          </div>
+          <div style="font-size:12px;color:#334155;margin-bottom:16px;">
+            <strong>Patient:</strong> ${escapeHtml(`${p?.FName || ''} ${p?.LName || ''}`)} &nbsp;|&nbsp;
+            <strong>Gender:</strong> ${escapeHtml(p?.Gender || '—')} &nbsp;|&nbsp;
+            <strong>Status:</strong> Verified &amp; Accepted
+          </div>
+          <table style="width:100%;border-collapse:collapse;font-size:12px;">
+            <thead><tr style="background:#f8fafc;">
+              <th style="border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Test</th>
+              <th style="border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Result</th>
+              <th style="border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Unit</th>
+              <th style="border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Reference Range</th>
+              <th style="border:1px solid #cbd5e1;padding:8px 10px;text-align:left;">Flag</th>
+            </tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        `;
+        document.getElementById('report-modal-overlay').classList.remove('hidden');
+      };
+
+      window.closeReportModal = () => document.getElementById('report-modal-overlay').classList.add('hidden');
+      window.triggerPrintReport = function () {
+        if (!currentReportOrderId || !isOrderPrintReady(currentReportOrderId)) {
+          showToast('Printing blocked: all tests must be accepted by Admin or Lab Manager.', 'error');
+          return;
+        }
+        window.print();
+      };
+
+      function bootLogin() {
+        loadState();
+        const form = document.getElementById('login-form');
+        const btn = document.getElementById('login-submit-btn');
+        if (form && !form.dataset.bound) {
+          form.dataset.bound = '1';
+          form.addEventListener('submit', window.handleLogin);
+        }
+        if (btn && !btn.dataset.bound) {
+          btn.dataset.bound = '1';
+          btn.addEventListener('click', (ev) => {
+            if (form && typeof form.reportValidity === 'function' && !form.reportValidity()) return;
+            window.handleLogin(ev);
+          });
+        }
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null');
+          if (saved && saved.Username) unlockApp(saved);
+        } catch (_) {}
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootLogin);
+      } else {
+        bootLogin();
+      }
+    })();
+  </script>
+</body>
+</html>
